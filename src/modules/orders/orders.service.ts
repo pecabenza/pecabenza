@@ -212,7 +212,8 @@ export async function getTenantCommerceSettings(tenantId: string): Promise<Tenan
  */
 export async function validateCartItems(
   tenantId: string,
-  items: CartItemInput[]
+  items: CartItemInput[],
+  options?: { bypassInventoryCheck?: boolean }
 ): Promise<CartValidationResult> {
   const validatedItems: ValidatedCartItem[] = [];
   const issues: ValidationIssue[] = [];
@@ -239,7 +240,7 @@ export async function validateCartItems(
   // 1.1 Verificar saldo em estoque exclusivamente para variantes com track_inventory = true (Etapa 3D)
   const trackedStockAvailableMap = new Map<string, number>();
   const strictlyTrackedVariantIds = new Set<string>();
-  if (realVariants.length > 0) {
+  if (realVariants.length > 0 && !options?.bypassInventoryCheck) {
     try {
       const realVarIds = realVariants.map((v: any) => v.id);
       const { data: stockSettings } = await supabase
@@ -279,7 +280,7 @@ export async function validateCartItems(
     }
   }
 
-    // 1.2 Carregar grupos de complementos dos produtos reais (se migration 00017 existir)
+  // 1.2 Carregar grupos de complementos dos produtos reais (se migration 00017 existir)
   const modifierGroupsByProduct = new Map<string, any[]>();
   if (realVariants.length > 0) {
     try {
@@ -498,13 +499,13 @@ export async function createOrderAtomic(
     supabase.from('tenant_settings').select('business_hours').eq('tenant_id', tenantId).maybeSingle(),
     cleanIdempotencyKey
       ? supabase
-          .from('orders')
-          .select(
-            'id, order_number, public_tracking_token, subtotal_cents, delivery_fee_cents, total_cents, fulfillment_type, payment_method, cash_change_for_cents, scheduled_for'
-          )
-          .eq('tenant_id', tenantId)
-          .eq('idempotency_key', cleanIdempotencyKey)
-          .maybeSingle()
+        .from('orders')
+        .select(
+          'id, order_number, public_tracking_token, subtotal_cents, delivery_fee_cents, total_cents, fulfillment_type, payment_method, cash_change_for_cents, scheduled_for'
+        )
+        .eq('tenant_id', tenantId)
+        .eq('idempotency_key', cleanIdempotencyKey)
+        .maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
@@ -712,15 +713,15 @@ export async function createOrderAtomic(
   const orderAddressPayload =
     input.fulfillmentType === 'delivery' && input.address
       ? {
-          zip_code: input.address.zipCode,
-          street: input.address.street,
-          number: input.address.number,
-          complement: input.address.complement || null,
-          neighborhood: input.address.neighborhood,
-          city: input.address.city,
-          state: input.address.state,
-          reference: input.address.reference || null,
-        }
+        zip_code: input.address.zipCode,
+        street: input.address.street,
+        number: input.address.number,
+        complement: input.address.complement || null,
+        neighborhood: input.address.neighborhood,
+        city: input.address.city,
+        state: input.address.state,
+        reference: input.address.reference || null,
+      }
       : null;
 
   let publicTrackingToken = generateShortTrackingToken();
@@ -1618,11 +1619,11 @@ export async function listKdsOrders(tenantId: string): Promise<{
   const avgPrepTimeTodayMin =
     validTodayDurations.length > 0
       ? Number(
-          (
-            validTodayDurations.reduce((acc, v) => acc + v, 0) /
-            validTodayDurations.length
-          ).toFixed(1)
-        )
+        (
+          validTodayDurations.reduce((acc, v) => acc + v, 0) /
+          validTodayDurations.length
+        ).toFixed(1)
+      )
       : null;
 
   const activeOrders = rawOrders || [];
@@ -1797,13 +1798,13 @@ export async function listKdsOrders(tenantId: string): Promise<{
     );
     const prepElapsedMin = prepStartedAt
       ? Math.max(
-          0,
-          Math.floor(
-            ((readyAt ? new Date(readyAt).getTime() : now.getTime()) -
-              new Date(prepStartedAt).getTime()) /
-              60000
-          )
+        0,
+        Math.floor(
+          ((readyAt ? new Date(readyAt).getTime() : now.getTime()) -
+            new Date(prepStartedAt).getTime()) /
+          60000
         )
+      )
       : 0;
 
     // Monta entrada para cálculo de caminho crítico por item
@@ -1835,8 +1836,8 @@ export async function listKdsOrders(tenantId: string): Promise<{
           it.preparationStatus === 'ready'
             ? 'ready'
             : it.preparationStatus === 'preparing'
-            ? 'preparing'
-            : 'pending',
+              ? 'preparing'
+              : 'pending',
         estimated_duration_seconds:
           defaultSt?.default_duration_seconds ||
           slaConfig.targetPreparationTimeMin * 60,
@@ -1884,10 +1885,10 @@ export async function listKdsOrders(tenantId: string): Promise<{
     const recommendedStartAt =
       order.schedule_type === 'scheduled'
         ? calculateRecommendedStartAt({
-            scheduledFor: order.scheduled_for,
-            criticalPathDurationSeconds: criticalPath.criticalPathDurationSeconds,
-            slaConfig,
-          })
+          scheduledFor: order.scheduled_for,
+          criticalPathDurationSeconds: criticalPath.criticalPathDurationSeconds,
+          slaConfig,
+        })
         : null;
 
     const preparationDueAt =
@@ -1899,9 +1900,9 @@ export async function listKdsOrders(tenantId: string): Promise<{
       order.schedule_type === 'scheduled' && order.scheduled_for
         ? order.scheduled_for
         : new Date(
-            new Date(confirmedAt).getTime() +
-              slaConfig.targetPreparationTimeMin * 60000
-          ).toISOString();
+          new Date(confirmedAt).getTime() +
+          slaConfig.targetPreparationTimeMin * 60000
+        ).toISOString();
 
     const sla = calculateOrderSla(
       {
@@ -2319,11 +2320,11 @@ export async function getStationKdsQueue(
   const [{ data: rawSteps }, { data: completedToday }] = await Promise.all([
     activeOrderIds.length > 0
       ? supabase
-          .from('order_item_production_steps')
-          .select('*')
-          .eq('tenant_id', tenantId)
-          .in('order_id', activeOrderIds)
-          .order('step_order', { ascending: true })
+        .from('order_item_production_steps')
+        .select('*')
+        .eq('tenant_id', tenantId)
+        .in('order_id', activeOrderIds)
+        .order('step_order', { ascending: true })
       : Promise.resolve({ data: [] as any[] }),
     supabase
       .from('order_item_production_steps')
@@ -2386,9 +2387,9 @@ export async function getStationKdsQueue(
     );
     const execElapsedMin = step.started_at
       ? Math.max(
-          0,
-          Math.floor((now.getTime() - new Date(step.started_at).getTime()) / 60000)
-        )
+        0,
+        Math.floor((now.getTime() - new Date(step.started_at).getTime()) / 60000)
+      )
       : 0;
 
     stationStepCards.push({
@@ -2424,15 +2425,15 @@ export async function getStationKdsQueue(
             orderCard.sla.state === 'delayed'
               ? 'delayed'
               : orderCard.sla.state === 'warning'
-              ? 'at_risk'
-              : 'on_time',
+                ? 'at_risk'
+                : 'on_time',
           legacyState: orderCard.sla.state,
           label:
             orderCard.sla.state === 'delayed'
               ? 'Atrasado'
               : orderCard.sla.state === 'warning'
-              ? 'Em Risco'
-              : 'No Prazo',
+                ? 'Em Risco'
+                : 'No Prazo',
           promisedTimeAt: orderCard.promisedTimeAt,
           estimatedOrderReadyAt: orderCard.promisedTimeAt,
           predictedDelayMin: 0,
@@ -2931,7 +2932,9 @@ export async function createQuickOrder(
   options?: { tenantName?: string; baseUrl?: string }
 ): Promise<QuickOrderCreationResult> {
   // 1. Revalida itens e calcula preços autoritativos diretamente no banco do tenant
-  const validation = await validateCartItems(tenantId, input.items);
+  const validation = await validateCartItems(tenantId, input.items, {
+    bypassInventoryCheck: true,
+  });
 
   const crossTenantOrUnavailable = validation.issues.filter(
     (issue) => issue.type === 'cross_tenant' || issue.type === 'unavailable'
@@ -3058,15 +3061,15 @@ export async function createQuickOrder(
   const rpcAddressPayload =
     input.fulfillmentType === 'delivery' && input.address
       ? {
-          zip_code: input.address.zipCode,
-          street: input.address.street,
-          number: input.address.number,
-          complement: input.address.complement || null,
-          neighborhood: input.address.neighborhood,
-          city: input.address.city,
-          state: input.address.state,
-          reference: input.address.reference || null,
-        }
+        zip_code: input.address.zipCode,
+        street: input.address.street,
+        number: input.address.number,
+        complement: input.address.complement || null,
+        neighborhood: input.address.neighborhood,
+        city: input.address.city,
+        state: input.address.state,
+        reference: input.address.reference || null,
+      }
       : null;
 
   let orderId = crypto.randomUUID();
