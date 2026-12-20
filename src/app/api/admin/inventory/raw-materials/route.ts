@@ -108,7 +108,7 @@ export async function DELETE(request: NextRequest) {
 
     const supabase = createAdminClient();
     const { error } = await supabase
-      .from('raw_materials')
+      .from('inventory_raw_materials')
       .delete()
       .eq('tenant_id', session.tenant.id)
       .eq('id', rawMaterialId);
