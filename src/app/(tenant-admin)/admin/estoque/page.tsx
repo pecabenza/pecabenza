@@ -9,7 +9,6 @@ import {
   PlusCircle,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Layers,
   ArrowDownRight,
   ArrowUpRight,
@@ -63,6 +62,9 @@ export default function EstoquePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingBatchId, setDeletingBatchId] = useState<string | null>(null);
   const [deletingRawMaterialId, setDeletingRawMaterialId] = useState<string | null>(null);
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [selectedRawMaterialIds, setSelectedRawMaterialIds] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -244,6 +246,7 @@ export default function EstoquePage() {
       if (!res.ok) {
         throw new Error(data.error || 'Falha ao excluir lote.');
       }
+      setSelectedBatchIds((prev) => prev.filter((item) => item !== batch.id));
       setActionSuccess(`Lote "${batch.batchCode}" excluído com sucesso.`);
       await loadData();
     } catch (err: any) {
@@ -271,12 +274,139 @@ export default function EstoquePage() {
       if (!res.ok) {
         throw new Error(data.error || 'Falha ao excluir insumo.');
       }
+      setSelectedRawMaterialIds((prev) => prev.filter((item) => item !== rm.id));
       setActionSuccess(`Insumo "${rm.name}" excluído com sucesso.`);
       await loadData();
     } catch (err: any) {
       setActionError(err.message);
     } finally {
       setDeletingRawMaterialId(null);
+    }
+  };
+
+  // Seleção em massa — Lotes
+  const allFilteredBatchesSelected =
+    filteredBatches.length > 0 &&
+    filteredBatches.every((b) => selectedBatchIds.includes(b.id));
+
+  const toggleSelectAllBatches = () => {
+    if (allFilteredBatchesSelected) {
+      setSelectedBatchIds([]);
+    } else {
+      setSelectedBatchIds(filteredBatches.map((b) => b.id));
+    }
+  };
+
+  const toggleSelectBatch = (id: string) => {
+    setSelectedBatchIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDeleteBatches = async () => {
+    if (selectedBatchIds.length === 0) return;
+    const confirmed = window.confirm(
+      `Deseja excluir ${selectedBatchIds.length} lote(s) selecionado(s)? Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setIsBulkDeleting(true);
+    setActionError(null);
+    setActionSuccess(null);
+
+    let successCount = 0;
+    const errors: string[] = [];
+
+    for (const id of selectedBatchIds) {
+      try {
+        const res = await fetch(`/api/admin/inventory/batches?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          errors.push(data.error || `Falha ao excluir lote ${id}`);
+        } else {
+          successCount += 1;
+        }
+      } catch {
+        errors.push(`Erro de conexão ao excluir lote ${id}`);
+      }
+    }
+
+    setSelectedBatchIds([]);
+    await loadData();
+    setIsBulkDeleting(false);
+
+    if (successCount > 0) {
+      setActionSuccess(`${successCount} lote(s) excluído(s) com sucesso.`);
+    }
+    if (errors.length > 0) {
+      setActionError(
+        `${errors.length} lote(s) não puderam ser excluídos (podem estar vinculados a movimentações).`
+      );
+    }
+  };
+
+  // Seleção em massa — Insumos
+  const allFilteredRawMaterialsSelected =
+    filteredRawMaterials.length > 0 &&
+    filteredRawMaterials.every((rm) => selectedRawMaterialIds.includes(rm.id));
+
+  const toggleSelectAllRawMaterials = () => {
+    if (allFilteredRawMaterialsSelected) {
+      setSelectedRawMaterialIds([]);
+    } else {
+      setSelectedRawMaterialIds(filteredRawMaterials.map((rm) => rm.id));
+    }
+  };
+
+  const toggleSelectRawMaterial = (id: string) => {
+    setSelectedRawMaterialIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDeleteRawMaterials = async () => {
+    if (selectedRawMaterialIds.length === 0) return;
+    const confirmed = window.confirm(
+      `Deseja excluir ${selectedRawMaterialIds.length} insumo(s) selecionado(s)? Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setIsBulkDeleting(true);
+    setActionError(null);
+    setActionSuccess(null);
+
+    let successCount = 0;
+    const errors: string[] = [];
+
+    for (const id of selectedRawMaterialIds) {
+      try {
+        const res = await fetch(`/api/admin/inventory/raw-materials?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          errors.push(data.error || `Falha ao excluir insumo ${id}`);
+        } else {
+          successCount += 1;
+        }
+      } catch {
+        errors.push(`Erro de conexão ao excluir insumo ${id}`);
+      }
+    }
+
+    setSelectedRawMaterialIds([]);
+    await loadData();
+    setIsBulkDeleting(false);
+
+    if (successCount > 0) {
+      setActionSuccess(`${successCount} insumo(s) excluído(s) com sucesso.`);
+    }
+    if (errors.length > 0) {
+      setActionError(
+        `${errors.length} insumo(s) não puderam ser excluídos (podem estar vinculados a lotes).`
+      );
     }
   };
 
@@ -459,24 +589,59 @@ export default function EstoquePage() {
       {/* Tab 1: Lotes e Congelados */}
       {activeTab === 'batches' && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+          {selectedBatchIds.length > 0 && (
+            <div className="flex items-center justify-between px-4 py-2.5 bg-red-50 border-b border-red-200 text-xs">
+              <span className="font-semibold text-red-800">
+                {selectedBatchIds.length} lote(s) selecionado(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedBatchIds([])}
+                  className="px-2.5 py-1 rounded border border-red-200 bg-white text-red-700 font-medium hover:bg-red-50"
+                >
+                  Limpar seleção
+                </button>
+                <button
+                  type="button"
+                  disabled={isBulkDeleting}
+                  onClick={() => void handleBulkDeleteBatches()}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {isBulkDeleting ? 'Excluindo...' : 'Excluir selecionados'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="bg-gray-50 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200">
+            <table className="w-full text-left text-xs text-gray-600">
+              <thead className="bg-gray-50 text-[11px] uppercase font-semibold text-gray-500 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-3.5">Código / Tipo</th>
-                  <th className="px-6 py-3.5">Item Comercializável / Insumo</th>
-                  <th className="px-6 py-3.5">Saldo Físico</th>
-                  <th className="px-6 py-3.5">Reservado</th>
-                  <th className="px-6 py-3.5">Disponível</th>
-                  <th className="px-6 py-3.5">Validade (FEFO)</th>
-                  <th className="px-6 py-3.5">Custo Unitário</th>
-                  <th className="px-6 py-3.5 text-right">Ações</th>
+                  <th className="px-3 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredBatchesSelected}
+                      onChange={toggleSelectAllBatches}
+                      title="Selecionar todos"
+                      className="rounded border-gray-300 text-amber-700 focus:ring-amber-700"
+                    />
+                  </th>
+                  <th className="px-3 py-3">Código / Tipo</th>
+                  <th className="px-3 py-3">Item / Insumo</th>
+                  <th className="px-3 py-3">Saldo</th>
+                  <th className="px-3 py-3">Reserv.</th>
+                  <th className="px-3 py-3">Disp.</th>
+                  <th className="px-3 py-3">Validade (FEFO)</th>
+                  <th className="px-3 py-3">Custo Un.</th>
+                  <th className="px-3 py-3 text-right w-[1%]">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {filteredBatches.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-gray-400">
+                    <td colSpan={9} className="px-3 py-8 text-center text-gray-400">
                       Nenhum lote de estoque encontrado.
                     </td>
                   </tr>
@@ -484,20 +649,28 @@ export default function EstoquePage() {
                   filteredBatches.map((batch) => {
                     const days = batch.daysToExpiration ?? 999;
                     let expBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                    let expText = `${days} dias`;
+                    let expText = `${days}d`;
                     if (days <= 0) {
                       expBadgeClass = 'bg-red-50 text-red-700 border-red-200';
                       expText = 'VENCIDO';
                     } else if (days <= 15) {
                       expBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200 font-bold';
-                      expText = `${days} dias (crítico)`;
+                      expText = `${days}d (crítico)`;
                     } else if (days <= 30) {
                       expBadgeClass = 'bg-yellow-50 text-yellow-700 border-yellow-200';
                     }
 
                     return (
                       <tr key={batch.id} className="hover:bg-gray-50/80 transition">
-                        <td className="px-6 py-4">
+                        <td className="px-3 py-3 w-8">
+                          <input
+                            type="checkbox"
+                            checked={selectedBatchIds.includes(batch.id)}
+                            onChange={() => toggleSelectBatch(batch.id)}
+                            className="rounded border-gray-300 text-amber-700 focus:ring-amber-700"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
                           <div className="font-semibold text-gray-900">{batch.batchCode}</div>
                           <span
                             className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 ${batch.batchType === 'finished_product'
@@ -505,40 +678,41 @@ export default function EstoquePage() {
                               : 'bg-gray-100 text-gray-700'
                               }`}
                           >
-                            {batch.batchType === 'finished_product' ? 'Congelado Pronto' : 'Insumo'}
+                            {batch.batchType === 'finished_product' ? 'Congelado' : 'Insumo'}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-3 py-3">
                           <div className="font-medium text-gray-900">
                             {batch.batchType === 'finished_product'
                               ? `${batch.productName} - ${batch.variantName}`
                               : batch.rawMaterialName}
                           </div>
-                          <div className="text-xs text-gray-400">Local: {batch.storageLocation}</div>
+                          <div className="text-[11px] text-gray-400">Local: {batch.storageLocation}</div>
                         </td>
-                        <td className="px-6 py-4 font-semibold text-gray-900">
+                        <td className="px-3 py-3 font-semibold text-gray-900 whitespace-nowrap">
                           {batch.currentQuantity} {batch.batchType === 'finished_product' ? 'un' : ''}
                         </td>
-                        <td className="px-6 py-4 text-amber-700 font-medium">
+                        <td className="px-3 py-3 text-amber-700 font-medium whitespace-nowrap">
                           {batch.reservedQuantity > 0 ? `${batch.reservedQuantity} un` : '—'}
                         </td>
-                        <td className="px-6 py-4 font-bold text-emerald-700">
+                        <td className="px-3 py-3 font-bold text-emerald-700 whitespace-nowrap">
                           {batch.availableQuantity} {batch.batchType === 'finished_product' ? 'un' : ''}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border ${expBadgeClass}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md border ${expBadgeClass}`}
                           >
-                            <Calendar className="w-3.5 h-3.5" />
+                            <Calendar className="w-3 h-3" />
                             {new Date(batch.expirationDate).toLocaleDateString('pt-BR')} ({expText})
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-gray-900 font-medium">
+                        <td className="px-3 py-3 text-gray-900 font-medium whitespace-nowrap">
                           {formatBrl(batch.unitCostCents)}
                         </td>
-                        <td className="px-6 py-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
+                        <td className="px-3 py-3 text-right whitespace-nowrap w-[1%]">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
+                              type="button"
                               onClick={() => {
                                 setSelectedBatchForAdjust(batch);
                                 setAdjustForm({
@@ -547,9 +721,10 @@ export default function EstoquePage() {
                                 });
                                 setIsAdjustModalOpen(true);
                               }}
-                              className="text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline"
+                              title="Ajustar / Inventário"
+                              className="px-2.5 py-1 rounded border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                             >
-                              Ajustar / Inventário
+                              Ajustar
                             </button>
                             <button
                               type="button"
@@ -575,24 +750,59 @@ export default function EstoquePage() {
       {/* Tab 2: Insumos e Matérias-Primas */}
       {activeTab === 'raw_materials' && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+          {selectedRawMaterialIds.length > 0 && (
+            <div className="flex items-center justify-between px-4 py-2.5 bg-red-50 border-b border-red-200 text-xs">
+              <span className="font-semibold text-red-800">
+                {selectedRawMaterialIds.length} insumo(s) selecionado(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRawMaterialIds([])}
+                  className="px-2.5 py-1 rounded border border-red-200 bg-white text-red-700 font-medium hover:bg-red-50"
+                >
+                  Limpar seleção
+                </button>
+                <button
+                  type="button"
+                  disabled={isBulkDeleting}
+                  onClick={() => void handleBulkDeleteRawMaterials()}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {isBulkDeleting ? 'Excluindo...' : 'Excluir selecionados'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="bg-gray-50 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200">
+            <table className="w-full text-left text-xs text-gray-600">
+              <thead className="bg-gray-50 text-[11px] uppercase font-semibold text-gray-500 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-3.5">Nome do Insumo</th>
-                  <th className="px-6 py-3.5">Categoria</th>
-                  <th className="px-6 py-3.5">Unidade</th>
-                  <th className="px-6 py-3.5">Estoque Atual</th>
-                  <th className="px-6 py-3.5">Estoque Mínimo</th>
-                  <th className="px-6 py-3.5">Custo Médio Ponderado</th>
-                  <th className="px-6 py-3.5">Última Compra</th>
-                  <th className="px-6 py-3.5 text-right">Ações</th>
+                  <th className="px-3 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredRawMaterialsSelected}
+                      onChange={toggleSelectAllRawMaterials}
+                      title="Selecionar todos"
+                      className="rounded border-gray-300 text-amber-700 focus:ring-amber-700"
+                    />
+                  </th>
+                  <th className="px-3 py-3">Nome do Insumo</th>
+                  <th className="px-3 py-3">Categoria</th>
+                  <th className="px-3 py-3">Unidade</th>
+                  <th className="px-3 py-3">Estoque Atual</th>
+                  <th className="px-3 py-3">Estoque Mínimo</th>
+                  <th className="px-3 py-3">Custo Médio</th>
+                  <th className="px-3 py-3">Última Compra</th>
+                  <th className="px-3 py-3 text-right w-[1%]">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {filteredRawMaterials.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-gray-400">
+                    <td colSpan={9} className="px-3 py-8 text-center text-gray-400">
                       Nenhum insumo cadastrado.
                     </td>
                   </tr>
@@ -602,36 +812,44 @@ export default function EstoquePage() {
 
                     return (
                       <tr key={rm.id} className="hover:bg-gray-50/80 transition">
-                        <td className="px-6 py-4 font-semibold text-gray-900">
-                          {rm.name}
-                          {rm.sku && <span className="text-xs text-gray-400 ml-2">SKU: {rm.sku}</span>}
+                        <td className="px-3 py-3 w-8">
+                          <input
+                            type="checkbox"
+                            checked={selectedRawMaterialIds.includes(rm.id)}
+                            onChange={() => toggleSelectRawMaterial(rm.id)}
+                            className="rounded border-gray-300 text-amber-700 focus:ring-amber-700"
+                          />
                         </td>
-                        <td className="px-6 py-4">
-                          <span className="capitalize px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
+                        <td className="px-3 py-3 font-semibold text-gray-900">
+                          {rm.name}
+                          {rm.sku && <span className="text-[11px] text-gray-400 ml-2">SKU: {rm.sku}</span>}
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="capitalize px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-[11px] font-medium">
                             {rm.category}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-medium uppercase text-gray-700">
+                        <td className="px-3 py-3 font-medium uppercase text-gray-700">
                           {rm.unitOfMeasure}
                         </td>
-                        <td className="px-6 py-4 font-bold text-gray-900">
+                        <td className="px-3 py-3 font-bold text-gray-900 whitespace-nowrap">
                           <span className={isBelowMin ? 'text-red-700 flex items-center gap-1' : ''}>
                             {rm.currentStock} {rm.unitOfMeasure}
                             {isBelowMin && <AlertTriangle className="w-3.5 h-3.5 text-red-600 inline" />}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-gray-500">
+                        <td className="px-3 py-3 text-gray-500 whitespace-nowrap">
                           {rm.minStockLevel > 0 ? `${rm.minStockLevel} ${rm.unitOfMeasure}` : 'Não definido'}
                         </td>
-                        <td className="px-6 py-4 text-gray-900 font-semibold">
+                        <td className="px-3 py-3 text-gray-900 font-semibold whitespace-nowrap">
                           {formatBrl(rm.averageCostCents)} / {rm.unitOfMeasure}
                         </td>
-                        <td className="px-6 py-4 text-gray-500">
+                        <td className="px-3 py-3 text-gray-500 whitespace-nowrap">
                           {rm.lastPurchaseCostCents > 0
                             ? `${formatBrl(rm.lastPurchaseCostCents)} / ${rm.unitOfMeasure}`
                             : '—'}
                         </td>
-                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <td className="px-3 py-3 text-right whitespace-nowrap w-[1%]">
                           <button
                             type="button"
                             onClick={() => handleDeleteRawMaterial(rm)}
@@ -656,22 +874,22 @@ export default function EstoquePage() {
       {activeTab === 'movements' && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="bg-gray-50 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200">
+            <table className="w-full text-left text-xs text-gray-600">
+              <thead className="bg-gray-50 text-[11px] uppercase font-semibold text-gray-500 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-3.5">Data / Hora</th>
-                  <th className="px-6 py-3.5">Operação</th>
-                  <th className="px-6 py-3.5">Item</th>
-                  <th className="px-6 py-3.5">Lote</th>
-                  <th className="px-6 py-3.5">Quantidade</th>
-                  <th className="px-6 py-3.5">Custo Total</th>
-                  <th className="px-6 py-3.5">Motivo / Vínculo</th>
+                  <th className="px-3 py-3">Data / Hora</th>
+                  <th className="px-3 py-3">Operação</th>
+                  <th className="px-3 py-3">Item</th>
+                  <th className="px-3 py-3">Lote</th>
+                  <th className="px-3 py-3">Quantidade</th>
+                  <th className="px-3 py-3">Custo Total</th>
+                  <th className="px-3 py-3">Motivo / Vínculo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {movements.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-gray-400">
+                    <td colSpan={7} className="px-3 py-8 text-center text-gray-400">
                       Nenhuma movimentação registrada até o momento.
                     </td>
                   </tr>
@@ -685,39 +903,39 @@ export default function EstoquePage() {
 
                     return (
                       <tr key={mov.id} className="hover:bg-gray-50/80 transition">
-                        <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
+                        <td className="px-3 py-3 text-[11px] text-gray-500 whitespace-nowrap">
                           {new Date(mov.createdAt).toLocaleString('pt-BR')}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${isPositive
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPositive
                               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                               : 'bg-red-50 text-red-800 border border-red-200'
                               }`}
                           >
                             {isPositive ? (
-                              <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
+                              <ArrowUpRight className="w-3 h-3 text-emerald-600" />
                             ) : (
-                              <ArrowDownRight className="w-3.5 h-3.5 text-red-600" />
+                              <ArrowDownRight className="w-3 h-3 text-red-600" />
                             )}
                             {mov.movementType}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-semibold text-gray-900">{mov.itemName}</td>
-                        <td className="px-6 py-4 font-mono text-xs text-gray-600">
+                        <td className="px-3 py-3 font-semibold text-gray-900">{mov.itemName}</td>
+                        <td className="px-3 py-3 font-mono text-[11px] text-gray-600">
                           {mov.batchCode || '—'}
                         </td>
                         <td
-                          className={`px-6 py-4 font-bold ${isPositive ? 'text-emerald-700' : 'text-red-700'
+                          className={`px-3 py-3 font-bold whitespace-nowrap ${isPositive ? 'text-emerald-700' : 'text-red-700'
                             }`}
                         >
                           {isPositive ? '+' : '-'}
                           {mov.quantity}
                         </td>
-                        <td className="px-6 py-4 font-medium text-gray-900">
+                        <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">
                           {formatBrl(mov.totalCostCents)}
                         </td>
-                        <td className="px-6 py-4 text-xs text-gray-500 max-w-xs truncate">
+                        <td className="px-3 py-3 text-[11px] text-gray-500 max-w-xs truncate">
                           {mov.reason || (mov.orderNumber ? `Pedido ${mov.orderNumber}` : '—')}
                         </td>
                       </tr>

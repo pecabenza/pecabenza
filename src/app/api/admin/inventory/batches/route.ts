@@ -140,6 +140,14 @@ export async function DELETE(request: NextRequest) {
     }
 
     const supabase = createAdminClient();
+
+    // Remove primeiro as movimentações vinculadas a este lote no mesmo tenant
+    await supabase
+      .from('inventory_movements')
+      .delete()
+      .eq('tenant_id', session.tenant.id)
+      .eq('batch_id', batchId);
+
     const { error } = await supabase
       .from('inventory_batches')
       .delete()
@@ -148,10 +156,7 @@ export async function DELETE(request: NextRequest) {
 
     if (error) {
       return NextResponse.json(
-        {
-          error:
-            'Não foi possível excluir este lote (ele pode estar vinculado a movimentações ou pedidos).',
-        },
+        { error: `Erro ao excluir lote: ${error.message}` },
         { status: 409 }
       );
     }
