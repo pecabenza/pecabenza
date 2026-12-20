@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuthSession } from '@/lib/tenancy/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   listInventoryBatches,
   recordRawMaterialReceipt,
@@ -125,3 +126,41 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getAdminAuthSession(request);
+    if (!session) {
+      return NextResponse.json({ error: 'Acesso não autorizado.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const batchId = searchParams.get('id');
+    if (!batchId) {
+      return NextResponse.json({ error: 'ID do lote é obrigatório.' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+    const { error } = await supabase
+      .from('inventory_batches')
+      .delete()
+      .eq('tenant_id', session.tenant.id)
+      .eq('id', batchId);
+
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            'Não foi possível excluir este lote (ele pode estar vinculado a movimentações ou pedidos).',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ success: true }, { status: 200 });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || 'Erro ao excluir lote.' },
+      { status: 500 }
+    );
+  }
+}

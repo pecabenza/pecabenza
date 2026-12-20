@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Printer, FileText, Flame } from 'lucide-react';
+import { DEFAULT_PRINT_SETTINGS, normalizePrintNumber } from '@/modules/commerce/store-config.engine';
+import { DirectPrintSettings, sendDirectPrint } from './direct-print';
+import { printIsolatedTicket } from './print-isolated-ticket';
 import { formatBrl } from '@/modules/cart/cart.utils';
 import type { OperationalOrder } from '@/modules/orders/orders.service';
 import {
@@ -41,6 +44,11 @@ export function OrderPrintModal({
   const [ticketMode, setTicketMode] = useState<PrintTicketMode>(defaultMode);
   const [showLogoOnTop, setShowLogoOnTop] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [layout, setLayout] = useState(DEFAULT_PRINT_SETTINGS);
+  const [printing, setPrinting] = useState(false);
+  const [customerOrdersCount, setCustomerOrdersCount] = useState<number | null>(null);
+  const printLock = useRef(false);
+  const ticketRef = useRef<HTMLDivElement>(null);
   const [footerNote, setFooterNote] = useState('Não é documento fiscal');
 
   useEffect(() => {
@@ -67,6 +75,7 @@ export function OrderPrintModal({
         if (!active || !data) return;
         if (data.logoUrl) setLogoUrl(data.logoUrl);
         if (data.printSettings) {
+          setLayout(data.printSettings);
           setShowLogoOnTop(Boolean(data.printSettings.show_logo_on_top));
           if (data.printSettings.footer_note) {
             setFooterNote(data.printSettings.footer_note);
@@ -84,6 +93,31 @@ export function OrderPrintModal({
     };
   }, [order?.id]);
 
+  // Busca a quantidade de compras do cliente pelo telefone
+  useEffect(() => {
+    setCustomerOrdersCount(null);
+    if (!order?.customerPhone) return;
+
+    let active = true;
+    const encodedPhone = encodeURIComponent(order.customerPhone);
+    fetch(`/api/admin/customers/history?phone=${encodedPhone}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        const count = data?.customer?.orders_count;
+        if (typeof count === 'number' && count > 0) {
+          setCustomerOrdersCount(count);
+        }
+      })
+      .catch(() => {
+        // fallback silencioso para não bloquear a impressão
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [order?.id, order?.customerPhone]);
+
   const handleSelectPaperWidth = (w: ThermalPaperWidth) => {
     setPaperWidth(w);
     try {
@@ -95,9 +129,24 @@ export function OrderPrintModal({
 
   if (!order) return null;
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async (browser = false) => {
+    if (printLock.current || !ticketRef.current) return;
+    printLock.current = true;
+    setPrinting(true);
+    try {
+      if (browser || !(await sendDirectPrint(ticketRef.current, paperWidth, layout))) {
+        await printIsolatedTicket(ticketRef.current);
+      }
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Falha ao abrir impressão.');
+    } finally {
+      printLock.current = false;
+      setPrinting(false);
+    }
   };
+  const margin = (key: 'margin_top_mm' | 'margin_bottom_mm' | 'margin_left_mm' | 'margin_right_mm', fallback: number) =>
+    normalizePrintNumber(layout[key], fallback, 0, 10);
+  const fontSize = normalizePrintNumber(layout.font_size_pt, 11, 8, 14);
 
   const formattedDate = new Date(order.createdAt).toLocaleDateString('pt-BR', {
     day: '2-digit',
@@ -115,8 +164,8 @@ export function OrderPrintModal({
     order.fulfillmentType === 'delivery'
       ? 'ENTREGA'
       : order.fulfillmentType === 'dine_in'
-      ? 'CONSUMO NO LOCAL'
-      : 'RETIRADA NO BALCÃO';
+        ? 'CONSUMO NO LOCAL'
+        : 'RETIRADA NO BALCÃO';
 
   const stationBannerMap: Record<PrintTicketMode, string | null> = {
     full: null,
@@ -129,8 +178,8 @@ export function OrderPrintModal({
   const isKitchenSlip = ticketMode !== 'full' && ticketMode !== 'expedition';
   const changeAmountCents =
     order.paymentMethod === 'cash' &&
-    order.cashChangeForCents &&
-    order.cashChangeForCents > order.totalCents
+      order.cashChangeForCents &&
+      order.cashChangeForCents > order.totalCents
       ? order.cashChangeForCents - order.totalCents
       : null;
 
@@ -153,11 +202,13 @@ export function OrderPrintModal({
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={handlePrint}
+                type="button"
+                disabled={printing}
+                onClick={() => void handlePrint()}
                 className="flex items-center gap-1.5 px-4 py-2 bg-stone-900 text-white rounded-xl text-xs font-bold hover:bg-stone-800 transition-colors shadow-sm"
               >
                 <Printer className="w-4 h-4" />
-                Imprimir Agora
+                {printing ? 'Imprimindo…' : 'Imprimir Agora'}
               </button>
               <button
                 onClick={onClose}
@@ -177,11 +228,10 @@ export function OrderPrintModal({
                   key={w}
                   type="button"
                   onClick={() => handleSelectPaperWidth(w)}
-                  className={`px-2.5 py-1 rounded-md font-bold transition-all ${
-                    paperWidth === w
+                  className={`px-2.5 py-1 rounded-md font-bold transition-all ${paperWidth === w
                       ? 'bg-stone-900 text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
-                  }`}
+                    }`}
                 >
                   Bobina {w}
                 </button>
@@ -200,11 +250,10 @@ export function OrderPrintModal({
                   key={m.id}
                   type="button"
                   onClick={() => setTicketMode(m.id as PrintTicketMode)}
-                  className={`px-2.5 py-1 rounded-lg font-semibold border transition-all ${
-                    ticketMode === m.id
+                  className={`px-2.5 py-1 rounded-lg font-semibold border transition-all ${ticketMode === m.id
                       ? 'bg-amber-600 text-white border-amber-600'
                       : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
-                  }`}
+                    }`}
                 >
                   {m.label}
                 </button>
@@ -214,18 +263,25 @@ export function OrderPrintModal({
         </div>
 
         {/* Preview e Área Imprimível */}
+        <div className="px-5 py-2 print:hidden">
+          <DirectPrintSettings />
+          <button type="button" disabled={printing} onClick={() => void handlePrint(true)} className="text-xs underline">
+            Imprimir pelo navegador
+          </button>
+        </div>
         <div className="p-6 overflow-y-auto bg-stone-100 flex justify-center print:p-0 print:bg-white print:overflow-visible">
           <div
+            ref={ticketRef}
             id="printable-ticket"
-            className={`bg-white text-black font-mono border border-stone-300 shadow-sm p-4 print:border-none print:shadow-none ${
-              paperWidth === '58mm'
-                ? 'w-[220px] text-[11px]'
-                : paperWidth === '70mm'
-                ? 'w-[264px] text-xs'
-                : paperWidth === '75mm'
-                ? 'w-[282px] text-xs'
-                : 'w-[302px] text-xs'
-            }`}
+            className="bg-white text-black font-mono border border-stone-300 shadow-sm"
+            style={{
+              boxSizing: 'border-box',
+              flexShrink: 0,
+              width: PRINTABLE_WIDTH_MAP[paperWidth],
+              padding: `${margin('margin_top_mm', 3)}mm ${margin('margin_right_mm', 2)}mm ${margin('margin_bottom_mm', 5)}mm ${margin('margin_left_mm', 2)}mm`,
+              fontSize: `${fontSize}pt`,
+              overflowWrap: 'anywhere',
+            }}
           >
             {/* Cabeçalho da Comanda */}
             <div className="text-center border-b-2 border-dashed border-black pb-3 mb-3">
@@ -264,6 +320,13 @@ export function OrderPrintModal({
               <div className="font-black uppercase text-[10px]">Cliente:</div>
               <div className="font-bold text-sm">{order.customerName}</div>
               {order.customerPhone && <div>Tel: {order.customerPhone}</div>}
+              {customerOrdersCount !== null && (
+                <div className="mt-1 inline-block px-1.5 py-0.5 border border-black font-black text-[10px] uppercase">
+                  {customerOrdersCount === 1
+                    ? 'CLIENTE: 1ª COMPRA'
+                    : `CLIENTE: ${customerOrdersCount}ª COMPRA`}
+                </div>
+              )}
 
               {!isKitchenSlip && order.fulfillmentType === 'delivery' && order.address && (
                 <div className="mt-1.5 pt-1.5 border-t border-dotted border-black space-y-0.5">
@@ -374,48 +437,6 @@ export function OrderPrintModal({
             </div>
           </div>
         </div>
-
-        {/* Estilo Global de Impressão Térmica */}
-        <style jsx global>{`
-          @media print {
-            @page {
-              size: ${paperWidth} auto;
-              margin: 0mm;
-            }
-            html,
-            body,
-            main {
-              height: auto !important;
-              min-height: 0 !important;
-              overflow: visible !important;
-              position: static !important;
-              margin: 0 !important;
-              padding: 0 !important;
-              background: #ffffff !important;
-            }
-            body * {
-              visibility: hidden;
-            }
-            #printable-ticket,
-            #printable-ticket * {
-              visibility: visible;
-            }
-            #printable-ticket {
-              position: absolute;
-              left: 0;
-              top: 0;
-              box-sizing: border-box;
-              width: ${PRINTABLE_WIDTH_MAP[paperWidth]};
-              max-width: ${PRINTABLE_WIDTH_MAP[paperWidth]};
-              height: auto !important;
-              overflow: visible !important;
-              margin: 0;
-              padding: 1.5mm 2mm;
-              font-family: monospace, sans-serif;
-              page-break-inside: auto;
-            }
-          }
-        `}</style>
       </div>
     </div>
   );

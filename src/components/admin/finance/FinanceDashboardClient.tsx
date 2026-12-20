@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { EditFinanceEntryModal } from './EditFinanceEntryModal';
 import {
   Wallet,
   Landmark,
@@ -501,9 +502,8 @@ export function FinanceDashboardClient() {
                   )}
                 </div>
                 <p
-                  className={`text-xl font-bold font-mono ${
-                    acc.current_balance_cents >= 0 ? 'text-stone-900' : 'text-red-600'
-                  }`}
+                  className={`text-xl font-bold font-mono ${acc.current_balance_cents >= 0 ? 'text-stone-900' : 'text-red-600'
+                    }`}
                 >
                   {formatBrl(acc.current_balance_cents)}
                 </p>
@@ -511,8 +511,8 @@ export function FinanceDashboardClient() {
                   {acc.account_type === 'cash'
                     ? 'Dinheiro em caixa'
                     : acc.account_type === 'checking'
-                    ? 'Conta Corrente / PIX / Cartão'
-                    : 'Carteira / Outra'}
+                      ? 'Conta Corrente / PIX / Cartão'
+                      : 'Carteira / Outra'}
                 </span>
               </div>
             ))}
@@ -552,9 +552,8 @@ export function FinanceDashboardClient() {
             <div className="bg-white rounded-xl border border-stone-200 p-3.5">
               <span className="text-[11px] text-stone-500 block">Resultado líquido</span>
               <strong
-                className={`text-base font-mono ${
-                  data.summary.netPeriodCents >= 0 ? 'text-stone-900' : 'text-red-600'
-                }`}
+                className={`text-base font-mono ${data.summary.netPeriodCents >= 0 ? 'text-stone-900' : 'text-red-600'
+                  }`}
               >
                 {formatBrl(data.summary.netPeriodCents)}
               </strong>
@@ -638,18 +637,16 @@ export function FinanceDashboardClient() {
               <button
                 type="button"
                 onClick={() => handleOpenEntryForm('income')}
-                className={`px-2.5 py-1 rounded-md font-semibold ${
-                  entryType === 'income' ? 'bg-emerald-600 text-white' : 'text-stone-600'
-                }`}
+                className={`px-2.5 py-1 rounded-md font-semibold ${entryType === 'income' ? 'bg-emerald-600 text-white' : 'text-stone-600'
+                  }`}
               >
                 Entrada
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenEntryForm('expense')}
-                className={`px-2.5 py-1 rounded-md font-semibold ${
-                  entryType === 'expense' ? 'bg-red-600 text-white' : 'text-stone-600'
-                }`}
+                className={`px-2.5 py-1 rounded-md font-semibold ${entryType === 'expense' ? 'bg-red-600 text-white' : 'text-stone-600'
+                  }`}
               >
                 Despesa
               </button>
@@ -861,11 +858,10 @@ export function FinanceDashboardClient() {
                 setStartDate(today);
                 setEndDate(today);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
-                startDate === getTodayIso() && endDate === getTodayIso()
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-              }`}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${startDate === getTodayIso() && endDate === getTodayIso()
+                ? 'bg-stone-900 text-white border-stone-900'
+                : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                }`}
             >
               Hoje
             </button>
@@ -875,11 +871,10 @@ export function FinanceDashboardClient() {
                 setStartDate(getDaysAgoIso(6));
                 setEndDate(getTodayIso());
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
-                startDate === getDaysAgoIso(6) && endDate === getTodayIso()
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-              }`}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${startDate === getDaysAgoIso(6) && endDate === getTodayIso()
+                ? 'bg-stone-900 text-white border-stone-900'
+                : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                }`}
             >
               7 dias
             </button>
@@ -889,11 +884,10 @@ export function FinanceDashboardClient() {
                 setStartDate(getMonthStartIso());
                 setEndDate(getTodayIso());
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
-                startDate === getMonthStartIso() && endDate === getTodayIso()
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-              }`}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${startDate === getMonthStartIso() && endDate === getTodayIso()
+                ? 'bg-stone-900 text-white border-stone-900'
+                : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                }`}
             >
               Este mês
             </button>
@@ -996,11 +990,10 @@ export function FinanceDashboardClient() {
                         type="button"
                         onClick={() => handleToggleEntryStatus(entry)}
                         title="Clique para alternar entre Pago e Pendente"
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          entry.status === 'paid'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${entry.status === 'paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                          }`}
                       >
                         {entry.status === 'paid'
                           ? entry.entry_type === 'income'
@@ -1010,21 +1003,26 @@ export function FinanceDashboardClient() {
                       </button>
                     </td>
                     <td
-                      className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${
-                        entry.entry_type === 'income' ? 'text-emerald-700' : 'text-red-600'
-                      }`}
+                      className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${entry.entry_type === 'income' ? 'text-emerald-700' : 'text-red-600'
+                        }`}
                     >
                       {entry.entry_type === 'income' ? '+' : '-'} {formatBrl(entry.amount_cents)}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteEntry(entry)}
-                        title="Excluir lançamento"
-                        className="p-1.5 rounded text-stone-400 hover:text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <EditFinanceEntryModal
+                          entry={entry}
+                          onSaved={() => void loadDashboard()}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEntry(entry)}
+                          title="Excluir lançamento"
+                          className="p-1.5 rounded text-stone-400 hover:text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

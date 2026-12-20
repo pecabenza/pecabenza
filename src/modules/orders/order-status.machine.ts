@@ -88,18 +88,20 @@ export function isValidStatusTransition(
 /**
  * Descrições amigáveis voltadas para exibição na timeline pública e no painel administrativo
  */
-export const ORDER_STATUS_LABELS: Record<CanonicalOrderStatus, string> = {
+export const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: 'Aguardando Confirmação',
   confirmed: 'Pedido Confirmado',
   preparing: 'Em Preparação',
   ready: 'Pronto',
   out_for_delivery: 'Saiu para Entrega',
   delivered: 'Entregue',
+  awaiting_payment: 'Aguardando Pagamento',
   cancelled: 'Cancelado',
 };
 
-export const PAYMENT_STATUS_LABELS: Record<CanonicalPaymentStatus, string> = {
-  pending: 'Pendente',
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pagamento Pendente',
+  awaiting_payment: 'Aguardando Pagamento',
   processing: 'Processando',
   paid: 'Pago',
   failed: 'Falhou',

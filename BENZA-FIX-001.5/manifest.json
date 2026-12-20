@@ -1,0 +1,8 @@
+{
+  "patchId": "BENZA-FIX-001.5",
+  "baseCommit": "86dbd32",
+  "cumulative": true,
+  "description": "Fluxo de exclusão de pagamento (crédito) + exclusão atômica de pedido pago e edição controlada de pedidos não pagos",
+  "requiresMigration": true,
+  "backupDir": ".benza-backups/BENZA-FIX-001.5"
+}

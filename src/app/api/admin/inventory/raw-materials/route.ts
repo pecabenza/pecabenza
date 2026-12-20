@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuthSession } from '@/lib/tenancy/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   listRawMaterials,
   createRawMaterial,
@@ -92,3 +93,41 @@ export async function PUT(request: NextRequest) {
   }
 }
 
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getAdminAuthSession(request);
+    if (!session) {
+      return NextResponse.json({ error: 'Acesso não autorizado.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const rawMaterialId = searchParams.get('id');
+    if (!rawMaterialId) {
+      return NextResponse.json({ error: 'ID do insumo é obrigatório.' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+    const { error } = await supabase
+      .from('raw_materials')
+      .delete()
+      .eq('tenant_id', session.tenant.id)
+      .eq('id', rawMaterialId);
+
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            'Não foi possível excluir este insumo (ele pode estar vinculado a lotes ou fichas técnicas).',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ success: true }, { status: 200 });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || 'Erro ao excluir insumo.' },
+      { status: 500 }
+    );
+  }
+}

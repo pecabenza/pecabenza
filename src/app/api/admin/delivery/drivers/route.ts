@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuthSession } from '@/lib/tenancy/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   listDeliveryDrivers,
   createDeliveryDriver,
@@ -111,3 +112,41 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getAdminAuthSession(request);
+    if (!session) {
+      return NextResponse.json({ error: 'Acesso não autorizado.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const driverId = searchParams.get('driverId');
+    if (!driverId) {
+      return NextResponse.json({ error: 'ID do entregador é obrigatório.' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+    const { error } = await supabase
+      .from('delivery_drivers')
+      .delete()
+      .eq('tenant_id', session.tenant.id)
+      .eq('id', driverId);
+
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            'Não foi possível excluir este entregador (ele pode estar vinculado a entregas existentes). Tente desativá-lo.',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ success: true }, { status: 200 });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || 'Erro ao excluir entregador.' },
+      { status: 500 }
+    );
+  }
+}

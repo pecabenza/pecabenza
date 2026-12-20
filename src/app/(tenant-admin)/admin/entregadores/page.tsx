@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   UserCheck,
   AlertTriangle,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { DRIVER_TYPE_LABELS, DRIVER_AVAILABILITY_LABELS } from '@/modules/delivery/delivery.engine';
 import type { DriverWithMetrics } from '@/modules/delivery/delivery.service';
@@ -21,9 +23,12 @@ export default function EntregadoresAdminPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Modal de cadastro
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  // Modal de cadastro / edição
+  const [showModal, setShowModal] = useState(false);
+  const [editingDriverId, setEditingDriverId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   const [formName, setFormName] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formType, setFormType] = useState<'internal' | 'freelance' | 'third_party'>('internal');
@@ -50,15 +55,41 @@ export default function EntregadoresAdminPage() {
     fetchDrivers();
   }, [fetchDrivers]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingDriverId(null);
+    setFormName('');
+    setFormPhone('');
+    setFormType('internal');
+    setFormVehicle('motorcycle');
+    setFormPlate('');
+    setFormNotes('');
+    setError(null);
+    setShowModal(true);
+  };
+
+  const openEditModal = (drv: DriverWithMetrics) => {
+    setEditingDriverId(drv.id);
+    setFormName(drv.name || '');
+    setFormPhone(drv.phone || '');
+    setFormType(drv.driver_type as 'internal' | 'freelance' | 'third_party');
+    setFormVehicle(drv.vehicle_type as 'motorcycle' | 'car' | 'bicycle' | 'other');
+    setFormPlate(drv.vehicle_plate || '');
+    setFormNotes(drv.notes || '');
+    setError(null);
+    setShowModal(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
+      const isEditing = Boolean(editingDriverId);
       const res = await fetch('/api/admin/delivery/drivers', {
-        method: 'POST',
+        method: isEditing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(isEditing ? { driverId: editingDriverId } : {}),
           name: formName,
           phone: formPhone,
           driverType: formType,
@@ -68,13 +99,10 @@ export default function EntregadoresAdminPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Falha ao cadastrar entregador.');
+      if (!res.ok) throw new Error(data.error || 'Falha ao salvar entregador.');
 
-      setShowCreateModal(false);
-      setFormName('');
-      setFormPhone('');
-      setFormPlate('');
-      setFormNotes('');
+      setShowModal(false);
+      setEditingDriverId(null);
       await fetchDrivers();
     } catch (err: any) {
       setError(err.message);
@@ -98,6 +126,28 @@ export default function EntregadoresAdminPage() {
       await fetchDrivers();
     } catch (err: any) {
       setError(err.message);
+    }
+  };
+
+  const handleDelete = async (drv: DriverWithMetrics) => {
+    const confirmed = window.confirm(
+      `Tem certeza que deseja excluir o entregador "${drv.name}"? Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(drv.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/delivery/drivers?driverId=${encodeURIComponent(drv.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Erro ao excluir entregador.');
+      await fetchDrivers();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -129,7 +179,7 @@ export default function EntregadoresAdminPage() {
           </button>
 
           <button
-            onClick={() => setShowCreateModal(true)}
+            onClick={openCreateModal}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 shadow-sm"
           >
             <Plus className="w-4 h-4" />
@@ -214,10 +264,10 @@ export default function EntregadoresAdminPage() {
                         {drv.vehicle_type === 'motorcycle'
                           ? 'Moto'
                           : drv.vehicle_type === 'car'
-                          ? 'Carro'
-                          : drv.vehicle_type === 'bicycle'
-                          ? 'Bicicleta'
-                          : 'Outro'}
+                            ? 'Carro'
+                            : drv.vehicle_type === 'bicycle'
+                              ? 'Bicicleta'
+                              : 'Outro'}
                         {drv.vehicle_plate ? ` • Placa ${drv.vehicle_plate}` : ''}
                       </div>
                     </td>
@@ -230,13 +280,12 @@ export default function EntregadoresAdminPage() {
                             availabilityStatus: e.target.value as 'available' | 'on_route' | 'offline',
                           })
                         }
-                        className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border ${
-                          drv.availability_status === 'available'
+                        className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border ${drv.availability_status === 'available'
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             : drv.availability_status === 'on_route'
-                            ? 'bg-amber-50 border-amber-200 text-amber-700'
-                            : 'bg-stone-100 border-stone-200 text-stone-600'
-                        }`}
+                              ? 'bg-amber-50 border-amber-200 text-amber-700'
+                              : 'bg-stone-100 border-stone-200 text-stone-600'
+                          }`}
                       >
                         <option value="available">{DRIVER_AVAILABILITY_LABELS.available}</option>
                         <option value="on_route">{DRIVER_AVAILABILITY_LABELS.on_route}</option>
@@ -260,25 +309,44 @@ export default function EntregadoresAdminPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => handleUpdateStatus(drv.id, { isActive: !drv.is_active })}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border ${
-                          drv.is_active
-                            ? 'border-stone-200 text-stone-600 hover:bg-stone-100'
-                            : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                        }`}
-                      >
-                        {drv.is_active ? (
-                          <>
-                            <XCircle className="w-3.5 h-3.5" /> Desativar
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Reativar
-                          </>
-                        )}
-                      </button>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(drv)}
+                          title="Editar entregador"
+                          className="p-1.5 rounded border border-stone-200 text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateStatus(drv.id, { isActive: !drv.is_active })}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border ${drv.is_active
+                              ? 'border-stone-200 text-stone-600 hover:bg-stone-100'
+                              : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                            }`}
+                        >
+                          {drv.is_active ? (
+                            <>
+                              <XCircle className="w-3.5 h-3.5" /> Desativar
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Reativar
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(drv)}
+                          disabled={deletingId === drv.id}
+                          title="Excluir entregador"
+                          className="p-1.5 rounded border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -288,21 +356,23 @@ export default function EntregadoresAdminPage() {
         )}
       </div>
 
-      {/* Modal Cadastro */}
-      {showCreateModal && (
+      {/* Modal Cadastro / Edição */}
+      {showModal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-stone-900">Cadastrar Entregador</h2>
+              <h2 className="text-lg font-bold text-stone-900">
+                {editingDriverId ? 'Editar Entregador' : 'Cadastrar Entregador'}
+              </h2>
               <button
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => setShowModal(false)}
                 className="text-stone-400 hover:text-stone-600 text-sm"
               >
                 Fechar
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="space-y-4">
+            <form onSubmit={handleSave} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">Nome completo *</label>
                 <input
@@ -380,7 +450,7 @@ export default function EntregadoresAdminPage() {
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-lg border border-stone-300 text-sm font-medium text-stone-600"
                 >
                   Cancelar
@@ -390,7 +460,7 @@ export default function EntregadoresAdminPage() {
                   disabled={saving}
                   className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 disabled:opacity-50"
                 >
-                  {saving ? 'Salvando...' : 'Salvar Entregador'}
+                  {saving ? 'Salvando...' : editingDriverId ? 'Salvar Alterações' : 'Salvar Entregador'}
                 </button>
               </div>
             </form>
@@ -405,4 +475,3 @@ export default function EntregadoresAdminPage() {
     </div>
   );
 }
-

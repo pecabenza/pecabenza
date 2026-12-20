@@ -148,16 +148,17 @@ export function AdminLayoutShell({
 
   const navigation = [
     { name: 'Visão Geral', href: '/admin', icon: LayoutDashboard },
+    { name: 'Clientes', href: '/admin/clientes', icon: Users },
     { name: 'Pedido Rápido (PDV)', href: '/admin/pedido-rapido', icon: Zap },
     { name: 'KDS Cozinha', href: '/admin/kds', icon: Flame },
     { name: 'Operação', href: '/admin/operacao', icon: ChefHat },
+    { name: 'Pedidos', href: '/admin/pedidos', icon: ShoppingBag },
+    { name: 'Financeiro', href: '/admin/financeiro', icon: Wallet, adminOnly: true },
     { name: 'Expedição & Rotas', href: '/admin/expedicao', icon: Truck },
     { name: 'Entregadores', href: '/admin/entregadores', icon: Bike },
-    { name: 'Financeiro', href: '/admin/financeiro', icon: Wallet, adminOnly: true },
     { name: 'Configurações da Loja', href: '/admin/configuracoes/loja', icon: Store },
     { name: 'Estações & Fluxo', href: '/admin/configuracoes/operacao', icon: Layers },
     { name: 'Usuários & Senha', href: '/admin/usuarios', icon: Users },
-    { name: 'Pedidos', href: '/admin/pedidos', icon: ShoppingBag },
     { name: 'Cupons & Campanhas', href: '/admin/cupons', icon: Ticket },
     { name: 'Seções & CMS', href: '/admin/site', icon: Layers },
     { name: 'Cardápio & Pratos', href: '/admin/produtos', icon: UtensilsCrossed },
@@ -226,9 +227,8 @@ export function AdminLayoutShell({
 
       {/* Sidebar Desktop e Mobile Drawer */}
       <aside
-        className={`${sidebarOpen ? 'flex' : 'hidden'} ${
-          isFullscreen ? 'md:hidden' : 'md:flex'
-        } flex-col justify-between w-full md:w-64 text-stone-300 flex-shrink-0 fixed md:sticky top-0 left-0 h-dvh md:h-screen overflow-hidden z-40`}
+        className={`${sidebarOpen ? 'flex' : 'hidden'} ${isFullscreen ? 'md:hidden' : 'md:flex'
+          } flex-col justify-between w-full md:w-64 text-stone-300 flex-shrink-0 fixed md:sticky top-0 left-0 h-dvh md:h-screen overflow-hidden z-40`}
         style={{ backgroundColor: effectiveSidebarBg }}
       >
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
@@ -320,19 +320,18 @@ export function AdminLayoutShell({
                   ? 'Clique para pausar as vendas online'
                   : 'Clique para abrir as vendas online'
               }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-sm transition-colors disabled:opacity-60 ${
-                isStoreOpen
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-sm transition-colors disabled:opacity-60 ${isStoreOpen
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
                   : 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100'
-              }`}
+                }`}
             >
               <Power className="w-3.5 h-3.5" />
               <span>
                 {togglingStore
                   ? 'Atualizando...'
                   : isStoreOpen
-                  ? `Loja Aberta${enforceSchedule ? ' (Horário Auto)' : ''}`
-                  : 'Loja Pausada · Abrir'}
+                    ? `Loja Aberta${enforceSchedule ? ' (Horário Auto)' : ''}`
+                    : 'Loja Pausada · Abrir'}
               </span>
             </button>
           )}
@@ -362,8 +361,8 @@ export function AdminLayoutShell({
               : pathname.startsWith('/admin/kds') ||
                 pathname === '/admin/operacao' ||
                 pathname === '/admin/pedido-rapido'
-              ? 'max-w-[1800px] mx-auto'
-              : 'max-w-6xl mx-auto'
+                ? 'max-w-[1800px] mx-auto'
+                : 'max-w-6xl mx-auto'
           }
         >
           {children}

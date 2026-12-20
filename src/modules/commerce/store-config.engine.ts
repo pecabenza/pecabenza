@@ -9,13 +9,29 @@ export interface ThermalPrintSettings {
   default_paper_width: PrintPaperWidthOption;
   show_logo_on_top: boolean;
   footer_note: string;
+  margin_top_mm?: number;
+  margin_bottom_mm?: number;
+  margin_left_mm?: number;
+  margin_right_mm?: number;
+  font_size_pt?: number;
+
 }
 
 export const DEFAULT_PRINT_SETTINGS: ThermalPrintSettings = {
   default_paper_width: '75mm',
   show_logo_on_top: false,
   footer_note: 'Não é documento fiscal',
+  margin_top_mm: 3,
+  margin_bottom_mm: 5,
+  margin_left_mm: 2,
+  margin_right_mm: 2,
+  font_size_pt: 11,
+
 };
+
+export function normalizePrintNumber(value: unknown, fallback: number, min: number, max: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
+}
 
 export interface DaySchedule {
   open: string;   // HH:MM
@@ -123,6 +139,12 @@ export function parseStructuredBusinessHours(raw?: Record<string, any> | null): 
         : undefined,
     coupon_campaigns: parseCouponCampaigns(obj.coupon_campaigns),
     print_settings: {
+      margin_top_mm: normalizePrintNumber(obj.print_settings?.margin_top_mm, 3, 0, 10),
+      margin_bottom_mm: normalizePrintNumber(obj.print_settings?.margin_bottom_mm, 5, 0, 10),
+      margin_left_mm: normalizePrintNumber(obj.print_settings?.margin_left_mm, 2, 0, 10),
+      margin_right_mm: normalizePrintNumber(obj.print_settings?.margin_right_mm, 2, 0, 10),
+      font_size_pt: normalizePrintNumber(obj.print_settings?.font_size_pt, 11, 8, 14),
+
       default_paper_width:
         obj.print_settings?.default_paper_width === '58mm' ||
         obj.print_settings?.default_paper_width === '70mm' ||

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DirectPrintSettings } from '../orders/direct-print';
 import { Printer, Image as ImageIcon, FileText } from 'lucide-react';
 import {
   DEFAULT_PRINT_SETTINGS,
@@ -52,6 +53,7 @@ export function StorePrintTab({
         </p>
       </div>
 
+      <DirectPrintSettings />
       {/* Bobina Padrão */}
       <div className="space-y-2">
         <label className="block text-xs font-bold uppercase text-stone-700">
@@ -83,6 +85,28 @@ export function StorePrintTab({
             );
           })}
         </div>
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="text-sm font-bold">Margens e fonte do pedido</h4>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {([
+            ['margin_top_mm', 'Superior (mm)', 0, 10, 3],
+            ['margin_bottom_mm', 'Inferior (mm)', 0, 10, 5],
+            ['margin_left_mm', 'Esquerda (mm)', 0, 10, 2],
+            ['margin_right_mm', 'Direita (mm)', 0, 10, 2],
+            ['font_size_pt', 'Fonte (pt)', 8, 14, 11],
+          ] as const).map(([key, label, min, max, fallback]) => (
+            <label key={key} className="text-xs font-semibold space-y-1">
+              <span>{label}: {printSettings[key] ?? fallback}</span>
+              <input className="w-full" type="range" min={min} max={max} step={1}
+                value={printSettings[key] ?? fallback}
+                onChange={(e) => updatePrint({ [key]: Number(e.target.value) })} />
+            </label>
+          ))}
+        </div>
+        <button type="button" className="text-xs underline" onClick={() => updatePrint({ margin_top_mm: 3, margin_bottom_mm: 5, margin_left_mm: 2, margin_right_mm: 2, font_size_pt: 11 })}>Restaurar margens e fonte</button>
+        <p className="text-xs text-stone-500">A prévia do pedido usa estas medidas após salvar. Na janela de impressão selecione uma cópia, escala 100% e desative cabeçalhos e rodapés. O corte depende do driver.</p>
       </div>
 
       {/* Logomarca no topo */}

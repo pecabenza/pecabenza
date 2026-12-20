@@ -1,6 +1,8 @@
 'use client';
 
 import React, { use, useState, useEffect, useCallback } from 'react';
+import { DeletePaidOrderModal } from "@/components/admin/orders/DeletePaidOrderModal";
+import { EditOrderModal } from "@/components/admin/orders/EditOrderModal";
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -260,6 +262,18 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
     return true;
   });
 
+  // Formata o endereço para o modal de edição
+  const formattedAddress = order.address
+    ? [
+      `${order.address.street}, ${order.address.number}`,
+      order.address.complement ? `(${order.address.complement})` : '',
+      order.address.neighborhood,
+      `${order.address.city}/${order.address.state}`,
+    ]
+      .filter(Boolean)
+      .join(' - ')
+    : '';
+
   return (
     <div className="space-y-6">
       {/* Topo / Voltar */}
@@ -281,6 +295,20 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir Comanda (58/80mm)</span>
           </button>
+
+          <EditOrderModal
+            order={{
+              ...order,
+              delivery_address: formattedAddress,
+            }}
+            onSaved={fetchOrder}
+          />
+
+          <DeletePaidOrderModal
+            orderId={order.id}
+            orderNumber={order.order_number}
+            isPaid={order.payment_status === 'paid'}
+          />
 
           {order.payment_status !== 'paid' && order.status !== 'cancelled' && (
             <button
@@ -471,11 +499,10 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                     )
                   );
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  waStage === tab.id
-                    ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-emerald-50'
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${waStage === tab.id
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-emerald-50'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -686,4 +713,3 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
     </div>
   );
 }
-

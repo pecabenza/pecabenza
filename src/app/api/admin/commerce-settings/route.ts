@@ -50,6 +50,12 @@ const SaveStoreConfigSchema = z.object({
       .object({
         default_paper_width: z.enum(['58mm', '70mm', '75mm', '80mm']).default('75mm'),
         show_logo_on_top: z.boolean().default(false),
+        margin_top_mm: z.number().int().min(0).max(10).default(3),
+        margin_bottom_mm: z.number().int().min(0).max(10).default(5),
+        margin_left_mm: z.number().int().min(0).max(10).default(2),
+        margin_right_mm: z.number().int().min(0).max(10).default(2),
+        font_size_pt: z.number().int().min(8).max(14).default(11),
+
         footer_note: z.string().max(200).default('Não é documento fiscal'),
       })
       .optional(),
@@ -123,6 +129,7 @@ export async function POST(request: NextRequest) {
             : undefined,
           print_settings: data.businessHours.print_settings
             ? {
+                ...data.businessHours.print_settings,
                 default_paper_width: data.businessHours.print_settings.default_paper_width,
                 show_logo_on_top: Boolean(data.businessHours.print_settings.show_logo_on_top),
                 footer_note:
